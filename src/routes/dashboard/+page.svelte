@@ -210,6 +210,8 @@
 	let MiniAdventureModalComp = $state<any>(null);
 	async function openMiniAdventure() {
 		showMiniAdventure = true;
+		// Tally for the admin page — fire-and-forget, never blocks opening
+		fetch('/api/mini-adventure-open', { method: 'POST', keepalive: true }).catch(() => {});
 		if (!MiniAdventureModalComp)
 			MiniAdventureModalComp = (await import('$lib/components/MiniAdventureModal.svelte')).default;
 	}
