@@ -349,6 +349,15 @@
 				</p>
 			</div>
 			<div class="flex items-center gap-2">
+				<span
+					class="rounded border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-xs text-gray-400"
+					title="Times the d20 on the homepage has been rolled"
+				>
+					<i class="fa-duotone fa-light fa-dice-d20 text-amber-400" aria-hidden="true"></i>
+					<span class="font-semibold text-gray-200 tabular-nums"
+						>{data.d20Rolls.toLocaleString()}</span
+					> homepage rolls
+				</span>
 				{#if entityTab === 'dms'}
 					<button
 						onclick={() => (showEmailModal = true)}
