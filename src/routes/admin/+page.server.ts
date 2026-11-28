@@ -56,7 +56,7 @@ import {
 import { authToGameSession, authToRuleset } from '$lib/server/sessionCache';
 import { sessionStates, sessionClients } from '$lib/server/sseState';
 import { sendMail, adminBroadcastEmail, appBaseUrl, isMailConfigured } from '$lib/server/mail';
-import { getSiteCounter } from '$lib/server/siteCounters';
+import { getSiteCounter, getMiniAdventureStats } from '$lib/server/siteCounters';
 
 const TEST_EMAIL_RECIPIENT = 'dm@inittracker.com';
 const MAX_BULK_SELECTION = 200;
@@ -71,19 +71,29 @@ function selectedIds(data: FormData): string[] {
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const [dms, players, auditLog, sentEmails, playerSentEmails, engagement, d20Rolls] =
-		await Promise.all([
-			listAllDMs(),
-			listAllPlayers(),
-			listAdminAudit(),
-			listSentEmails(50, 'dm'),
-			listSentEmails(50, 'player'),
-			getEngagementReport(),
-			getSiteCounter('homepageD20Rolls').catch(() => 0)
-		]);
+	const [
+		dms,
+		players,
+		auditLog,
+		sentEmails,
+		playerSentEmails,
+		engagement,
+		d20Rolls,
+		miniAdventure
+	] = await Promise.all([
+		listAllDMs(),
+		listAllPlayers(),
+		listAdminAudit(),
+		listSentEmails(50, 'dm'),
+		listSentEmails(50, 'player'),
+		getEngagementReport(),
+		getSiteCounter('homepageD20Rolls').catch(() => 0),
+		getMiniAdventureStats().catch(() => ({ dms: 0, opens: 0 }))
+	]);
 	return {
 		engagement,
 		d20Rolls,
+		miniAdventure,
 		dmFirstName: locals.dmFirstName ?? '',
 		realSessionId: locals.realSessionId,
 		isRootAdmin: locals.isRootAdmin,

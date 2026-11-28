@@ -358,6 +358,16 @@
 						>{data.d20Rolls.toLocaleString()}</span
 					> homepage rolls
 				</span>
+				<span
+					class="rounded border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-xs text-gray-400"
+					title="DMs who have opened the Mini Adventure easter egg (dashboard clock) — {data.miniAdventure.opens.toLocaleString()} opens in total"
+				>
+					<i class="fa-duotone fa-light fa-dungeon text-amber-400" aria-hidden="true"></i>
+					<span class="font-semibold text-gray-200 tabular-nums"
+						>{data.miniAdventure.dms.toLocaleString()}</span
+					>
+					{data.miniAdventure.dms === 1 ? 'DM' : 'DMs'} found the adventure
+				</span>
 				{#if entityTab === 'dms'}
 					<button
 						onclick={() => (showEmailModal = true)}
