@@ -437,6 +437,8 @@
 		if (rolling) return;
 		blowAwayConfetti?.(); // confetti left sitting on the page blows away
 		rolling = true;
+		// Tally for the admin page — fire-and-forget, never blocks the roll
+		fetch('/api/d20-click', { method: 'POST', keepalive: true }).catch(() => {});
 		let ticks = 0;
 		const timer = setInterval(() => {
 			roll = Math.ceil(Math.random() * 20);
