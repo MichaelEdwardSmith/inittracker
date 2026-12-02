@@ -13,6 +13,7 @@
 	import type { DmReply } from '$lib/components/PlayerInboxModal.svelte';
 	import DiceOverlay from '$lib/components/DiceOverlay.svelte';
 	import LiarsDicePlayerView from '$lib/components/LiarsDicePlayerView.svelte';
+	import YahooPlayerView from '$lib/components/YahooPlayerView.svelte';
 	import PollView from '$lib/components/PollView.svelte';
 	import TurnTimer from '$lib/components/TurnTimer.svelte';
 	import ChaseTrackerOverlay from '$lib/components/ChaseTrackerOverlay.svelte';
@@ -118,6 +119,7 @@
 	let showEmojiPicker = $state(false);
 	let showDiceRoller = $state(false);
 	let showLiarsDice = $state(false);
+	let showYahoo = $state(false);
 	let pollActive = $state(false);
 	let pollCollapsed = $state(true);
 
@@ -1883,6 +1885,19 @@
 			></i>
 			Liar's Dice
 		</button>
+		<button
+			onclick={() => {
+				showYahoo = true;
+				showMobileMenu = false;
+			}}
+			class="flex w-full items-center gap-3 border-t border-gray-700 px-4 py-2.5 text-left text-sm text-gray-300 transition hover:bg-gray-700 hover:text-white"
+		>
+			<i
+				class="fa-duotone fa-light fa-dice h-4 w-4 shrink-0 text-center text-base leading-none"
+				aria-hidden="true"
+			></i>
+			Yahoo!
+		</button>
 		{#if pollActive}
 			<button
 				onclick={() => {
@@ -2703,6 +2718,14 @@
 	playerName={myCharacter?.name ?? myPlayerName}
 	show={showLiarsDice}
 	onclose={() => (showLiarsDice = false)}
+/>
+
+<YahooPlayerView
+	sessionId={data.sessionId}
+	playerId={myCharacterId}
+	playerName={myCharacter?.name ?? myPlayerName}
+	show={showYahoo}
+	onclose={() => (showYahoo = false)}
 />
 
 <!-- Not gated behind `joined` — unlike audio, voting needs no autoplay gesture, and a
