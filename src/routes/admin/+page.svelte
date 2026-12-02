@@ -40,7 +40,39 @@
 	let segmentEmailOpen = $state(false);
 	// DM table selection (bulk suspend / restore / email) and the "most active first" sort toggle.
 	let selected = $state<Set<string>>(new Set());
-	let sortByActions = $state(false);
+	// Click a column header to sort: first click = natural direction, second = reversed, third = back
+	// to the default (server) order. Shared by the DM and player tables.
+	type SortKey = 'name' | 'email' | 'status' | 'subscribed' | 'created' | 'lastActive' | 'usage';
+	let sortKey = $state<SortKey | null>(null);
+	let sortDir = $state<'asc' | 'desc'>('asc');
+	const NATURAL_DESC: SortKey[] = ['created', 'lastActive', 'usage'];
+	function toggleSort(key: SortKey) {
+		if (sortKey !== key) {
+			sortKey = key;
+			sortDir = NATURAL_DESC.includes(key) ? 'desc' : 'asc';
+		} else if (sortDir === (NATURAL_DESC.includes(key) ? 'desc' : 'asc')) {
+			sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+		} else {
+			sortKey = null;
+		}
+	}
+	const ariaSort = (key: SortKey) =>
+		sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+	function sortRows<T>(rows: T[], value: (row: T, key: SortKey) => string | number): T[] {
+		if (!sortKey) return rows;
+		const key = sortKey;
+		const dir = sortDir === 'asc' ? 1 : -1;
+		return [...rows].sort((a, b) => {
+			const va = value(a, key);
+			const vb = value(b, key);
+			const cmp =
+				typeof va === 'string' && typeof vb === 'string'
+					? va.localeCompare(vb, undefined, { sensitivity: 'base' })
+					: Number(va) - Number(vb);
+			return cmp * dir;
+		});
+	}
+	const timeOf = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0);
 
 	function setTab(tab: EntityTab) {
 		entityTab = tab;
@@ -68,7 +100,18 @@
 		none: 'border-gray-800 bg-gray-900 text-gray-600'
 	};
 	const engagementOf = (sessionId: string) => data.engagement.perDm[sessionId];
-	const levelOf = (sessionId: string): EngagementLevel => engagementOf(sessionId)?.level ?? 'none';
+	// The usage log only records a handful of explicit feature uses, while "Last Active" is bumped
+	// by any authenticated request. A DM with recent Last Active but nothing logged in 30d is
+	// still using the app (e.g. running combat, tweaking HP), so they are not dormant.
+	const RECENT_MS = 30 * 86400 * 1000;
+	const isRecentlyActive = (sessionId: string): boolean => {
+		const dm = data.dms.find((d) => d.sessionId === sessionId);
+		return !!dm?.lastActiveAt && Date.now() - new Date(dm.lastActiveAt).getTime() < RECENT_MS;
+	};
+	const levelOf = (sessionId: string): EngagementLevel => {
+		const level = engagementOf(sessionId)?.level ?? 'none';
+		return level === 'dormant' && isRecentlyActive(sessionId) ? 'casual' : level;
+	};
 	let dmEmailTarget = $state<{ sessionId: string; name: string; email: string } | null>(null);
 	let playerEmailTarget = $state<{ sessionId: string; name: string; email: string } | null>(null);
 
@@ -249,18 +292,29 @@
 	});
 
 	let filteredDms = $derived(
-		(sortByActions
-			? [...data.dms].sort(
-					(a, b) =>
-						(engagementOf(b.sessionId)?.actions30 ?? 0) -
-						(engagementOf(a.sessionId)?.actions30 ?? 0)
-				)
-			: data.dms
-		).filter((dm) => {
+		sortRows(data.dms, (dm, key) => {
+			switch (key) {
+				case 'name':
+					return `${dm.firstName} ${dm.lastName}`;
+				case 'email':
+					return dm.email ?? '';
+				case 'status':
+					return dm.suspended ? 1 : 0;
+				case 'subscribed':
+					return dm.emailOptOut ? 0 : 1;
+				case 'created':
+					return timeOf(dm.createdAt);
+				case 'lastActive':
+					return timeOf(dm.lastActiveAt);
+				case 'usage':
+					return engagementOf(dm.sessionId)?.actions30 ?? 0;
+			}
+		}).filter((dm) => {
 			if (filter === 'suspended' && !dm.suspended) return false;
 			const eng = engagementOf(dm.sessionId);
 			if (filter === 'never-active' && eng) return false;
-			if (filter === 'dormant' && (eng?.actions30 ?? 0) > 0) return false;
+			if (filter === 'dormant' && ((eng?.actions30 ?? 0) > 0 || isRecentlyActive(dm.sessionId)))
+				return false;
 			if (filter === 'no-combat' && eng?.features['combat-started']) return false;
 			if (filter === 'stale') {
 				const last = new Date(dm.lastActiveAt ?? dm.createdAt).getTime();
@@ -276,7 +330,24 @@
 	);
 
 	let filteredPlayers = $derived(
-		data.players.filter((p) => {
+		sortRows(data.players, (p, key) => {
+			switch (key) {
+				case 'name':
+					return p.displayName ?? '';
+				case 'email':
+					return p.email ?? '';
+				case 'status':
+					return p.suspended ? 1 : 0;
+				case 'subscribed':
+					return p.emailOptOut ? 0 : 1;
+				case 'created':
+					return timeOf(p.createdAt);
+				case 'lastActive':
+					return timeOf(p.lastActiveAt);
+				default:
+					return 0;
+			}
+		}).filter((p) => {
 			if (filter === 'suspended' && !p.suspended) return false;
 			if (filter === 'stale') {
 				const last = new Date(p.lastActiveAt ?? p.createdAt).getTime();
@@ -602,6 +673,20 @@
 			</p>
 		{/if}
 
+		{#snippet sortHeader(key: SortKey, label: string)}
+			<button
+				type="button"
+				onclick={() => toggleSort(key)}
+				title="Sort by {label.toLowerCase()}"
+				class="inline-flex items-center gap-1 uppercase transition hover:text-amber-400 {sortKey ===
+				key
+					? 'text-amber-300'
+					: ''}"
+			>
+				{label}{sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+			</button>
+		{/snippet}
+
 		{#if entityTab === 'dms'}
 			<div class="overflow-x-auto rounded-lg border border-gray-800">
 				<table class="w-full min-w-[1180px] border-collapse text-sm">
@@ -619,24 +704,27 @@
 								/>
 							</th>
 							<th class="px-4 py-3 font-medium"></th>
-							<th class="px-4 py-3 font-medium">Name</th>
-							<th class="px-4 py-3 font-medium">Email</th>
-							<th class="px-4 py-3 font-medium">Status</th>
-							<th class="px-4 py-3 text-center font-medium">Subscribed</th>
-							<th class="px-4 py-3 font-medium">Signed up</th>
-							<th class="px-4 py-3 font-medium">Last active</th>
-							<th class="px-4 py-3 font-medium">
-								<button
-									onclick={() => (sortByActions = !sortByActions)}
-									aria-pressed={sortByActions}
-									title="Sort by actions in the last 30 days"
-									class="uppercase transition hover:text-amber-400 {sortByActions
-										? 'text-amber-300'
-										: ''}"
-								>
-									Usage (30d){sortByActions ? ' ↓' : ''}
-								</button>
-							</th>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('name')}
+								>{@render sortHeader('name', 'Name')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('email')}
+								>{@render sortHeader('email', 'Email')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('status')}
+								>{@render sortHeader('status', 'Status')}</th
+							>
+							<th class="px-4 py-3 text-center font-medium" aria-sort={ariaSort('subscribed')}
+								>{@render sortHeader('subscribed', 'Subscribed')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('created')}
+								>{@render sortHeader('created', 'Signed up')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('lastActive')}
+								>{@render sortHeader('lastActive', 'Last active')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('usage')}
+								>{@render sortHeader('usage', 'Usage (30d)')}</th
+							>
 							<th class="px-4 py-3 font-medium"></th>
 						</tr>
 					</thead>
@@ -1050,12 +1138,24 @@
 							class="border-b border-gray-800 bg-gray-900 text-left text-xs tracking-wider text-gray-500 uppercase"
 						>
 							<th class="px-4 py-3 font-medium"></th>
-							<th class="px-4 py-3 font-medium">Name</th>
-							<th class="px-4 py-3 font-medium">Email</th>
-							<th class="px-4 py-3 font-medium">Status</th>
-							<th class="px-4 py-3 text-center font-medium">Subscribed</th>
-							<th class="px-4 py-3 font-medium">Signed up</th>
-							<th class="px-4 py-3 font-medium">Last active</th>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('name')}
+								>{@render sortHeader('name', 'Name')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('email')}
+								>{@render sortHeader('email', 'Email')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('status')}
+								>{@render sortHeader('status', 'Status')}</th
+							>
+							<th class="px-4 py-3 text-center font-medium" aria-sort={ariaSort('subscribed')}
+								>{@render sortHeader('subscribed', 'Subscribed')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('created')}
+								>{@render sortHeader('created', 'Signed up')}</th
+							>
+							<th class="px-4 py-3 font-medium" aria-sort={ariaSort('lastActive')}
+								>{@render sortHeader('lastActive', 'Last active')}</th
+							>
 							<th class="px-4 py-3 font-medium"></th>
 						</tr>
 					</thead>
