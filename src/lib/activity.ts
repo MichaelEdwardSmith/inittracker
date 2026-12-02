@@ -24,6 +24,7 @@ export const ACTIVITY_LABELS = {
 	town: 'Opened Town Generator',
 	inn: 'Opened Inn Generator',
 	'liars-dice': "Opened Liar's Dice",
+	yahoo: 'Opened Yahoo!',
 	poll: 'Opened Poll',
 	'doc-share': 'Opened Document Share',
 	'battle-map': 'Opened Battle Map',

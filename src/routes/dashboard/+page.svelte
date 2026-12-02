@@ -204,6 +204,15 @@
 		if (!LiarsDiceModalComp)
 			LiarsDiceModalComp = (await import('$lib/components/LiarsDiceModal.svelte')).default;
 	}
+	let showYahoo = $state(false);
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	let YahooModalComp = $state<any>(null);
+	async function openYahoo() {
+		showYahoo = true;
+		showMobileMenu = false;
+		if (!YahooModalComp)
+			YahooModalComp = (await import('$lib/components/YahooModal.svelte')).default;
+	}
 	// Easter egg: clicking the header clock opens a solo mini adventure.
 	let showMiniAdventure = $state(false);
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -459,6 +468,7 @@
 		['town', () => showTown],
 		['inn', () => showInn],
 		['liars-dice', () => showLiarsDice],
+		['yahoo', () => showYahoo],
 		['poll', () => showPoll],
 		['doc-share', () => showDocShare],
 		['battle-map', () => showBattleMap],
@@ -811,6 +821,14 @@
 			>
 				<i class="fa-duotone fa-light fa-dice-five shrink-0 text-base" aria-hidden="true"></i>
 				Liar's Dice
+			</button>
+			<button
+				onclick={openYahoo}
+				title="Play Yahoo! — the five-dice classic"
+				class="flex w-full items-center gap-3 border-t border-gray-700 px-4 py-2.5 text-left text-sm text-gray-300 transition hover:bg-gray-700 hover:text-white"
+			>
+				<i class="fa-duotone fa-light fa-dice shrink-0 text-base" aria-hidden="true"></i>
+				Yahoo!
 			</button>
 			<button
 				onclick={openPoll}
@@ -1296,6 +1314,15 @@
 		sessionId={activeSession.sessionId}
 		dmName={data.dmFirstName || 'Dungeon Master'}
 		onclose={() => (showLiarsDice = false)}
+	/>
+{/if}
+
+{#if showYahoo && YahooModalComp}
+	{@const Yahoo = YahooModalComp}
+	<Yahoo
+		sessionId={activeSession.sessionId}
+		dmName={data.dmFirstName || 'Dungeon Master'}
+		onclose={() => (showYahoo = false)}
 	/>
 {/if}
 
